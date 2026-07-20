@@ -9,6 +9,14 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
+    # ---
+    # dataframe
+    "polars",
+    # database for polars
+    "connectorx",
+    "pyarrow",
+    # dags
+    "apache-hamilton[visualization]",
 ]
 
 [build-system]
