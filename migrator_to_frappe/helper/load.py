@@ -42,6 +42,17 @@ def frappe_import_mode() -> Iterator[None]:
 		frappe.flags.in_import = previous_in_import
 
 
+@contextmanager
+def frappe_transaction() -> Iterator[None]:
+	"""Commit the enclosed work on success and roll it back on failure."""
+	try:
+		yield
+		frappe.db.commit()
+	except BaseException:
+		frappe.db.rollback()
+		raise
+
+
 class Loader(ABC):
 	def __init__(self) -> None:
 		self.counter = LoadCounter()
