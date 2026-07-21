@@ -17,6 +17,19 @@ class LoadCounter:
 	skipped: int = 0
 	failed: int = 0
 
+	def print(self) -> None:
+		"""Print the counters as a Markdown table."""
+		print(
+			"| Metric | Count |\n"
+			"| --- | ---: |\n"
+			f"| Processed | {self.processed} |\n"
+			f"| Updated   | {self.updated} |\n"
+			f"| Inserted  | {self.inserted} |\n"
+			f"| Unchanged | {self.unchanged} |\n"
+			f"| Skipped   | {self.skipped} |\n"
+			f"| Failed    | {self.failed} |"
+		)
+
 
 @contextmanager
 def frappe_import_mode() -> Iterator[None]:
@@ -82,7 +95,8 @@ class Loader(ABC):
 			*args: Positional arguments forwarded to method`_upsert`.
 			**kwargs: Keyword arguments forwarded to method`_upsert`.
 		"""
-		savepoint = uuid4().hex
+		# MariaDB savepoint identifiers cannot start with a digit.
+		savepoint = f"sp_{uuid4().hex}"
 		frappe.db.savepoint(savepoint)
 
 		try:
@@ -95,3 +109,6 @@ class Loader(ABC):
 		finally:
 			frappe.db.release_savepoint(savepoint)
 			self.counter.processed += 1
+
+	def display_counter(self):
+		print(self.counter)
