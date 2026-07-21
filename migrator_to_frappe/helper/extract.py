@@ -64,7 +64,7 @@ class Extractor[ResultDF: pl.DataFrame](ABC):
 	def extract_by(self, by: ExtractBy) -> ResultDF:
 		if isinstance(by, ExtractionChunk):
 			return self.extract_chunk(by)
-		elif isinstance(by, PrimaryKeySelection):
+		elif isinstance(by, list):
 			return self.extract_by_primary_keys(by)
 
 	@abstractmethod
