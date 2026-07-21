@@ -24,6 +24,9 @@ class ExtractionChunk:
 type PrimaryKeySelection = Sequence[PrimaryKey]
 
 
+type ExtractBy = ExtractionChunk | PrimaryKeySelection
+
+
 class Extractor[ResultDF: pl.DataFrame](ABC):
 	"""Extract records in a stable primary-key order.
 
@@ -58,7 +61,7 @@ class Extractor[ResultDF: pl.DataFrame](ABC):
 	def get_total_records(self) -> int:
 		"""Return the number of records available for extraction."""
 
-	def extract_by(self, by: ExtractionChunk | PrimaryKeySelection) -> ResultDF:
+	def extract_by(self, by: ExtractBy) -> ResultDF:
 		if isinstance(by, ExtractionChunk):
 			return self.extract_chunk(by)
 		elif isinstance(by, PrimaryKeySelection):
