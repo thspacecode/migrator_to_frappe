@@ -58,6 +58,12 @@ class Extractor[ResultDF: pl.DataFrame](ABC):
 	def get_total_records(self) -> int:
 		"""Return the number of records available for extraction."""
 
+	def extract_by(self, by: ExtractionChunk | PrimaryKeySelection) -> ResultDF:
+		if isinstance(by, ExtractionChunk):
+			return self.extract_chunk(by)
+		elif isinstance(by, PrimaryKeySelection):
+			return self.extract_by_primary_keys(by)
+
 	@abstractmethod
 	def extract_all(self) -> ResultDF:
 		"""Extract all available records ordered by ``pk_field`` ascending."""
