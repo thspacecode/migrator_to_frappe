@@ -1,53 +1,97 @@
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from uuid import uuid4
 
 import frappe
 from frappe.model.document import Document
 
 
-@dataclass()
+@dataclass(slots=True)
 class LoadCounter:
 	processed: int = 0
 	updated: int = 0
 	inserted: int = 0
 	unchanged: int = 0
+	skipped: int = 0
 	failed: int = 0
 
 
+@contextmanager
+def frappe_import_mode() -> Iterator[None]:
+	"""Set ``frappe.flags.in_import`` for a bounded block and always restore it."""
+	previous_in_import = getattr(frappe.flags, "in_import", False)
+	try:
+		frappe.flags.in_import = True
+		yield
+	finally:
+		frappe.flags.in_import = previous_in_import
+
+
 class Loader(ABC):
-	def __init__(
-		self,
-	):
+	def __init__(self) -> None:
 		self.counter = LoadCounter()
 
 	@property
 	@abstractmethod
-	def doctype(self):
-		pass
+	def doctype(self) -> str:
+		"""Return the Frappe DocType name.
+
+		Examples:
+			"Item Price"
+		"""
+
+	@abstractmethod
+	def load(self, *args, **kwargs) -> LoadCounter:
+		"""Load source records and return the cumulative outcome counters.
+
+		Implementations should pass each source record to method`upsert` so that
+		failures are isolated and every attempted record is counted.
+		"""
+
+	@abstractmethod
+	def get_existing_doc(self, *args, **kwargs) -> Document | None:
+		"""Return the matching document, or ``None`` when it does not exist.
+
+		Loaders with a stable document name can look up the document directly.
+		DocTypes with generated names, such as Item Price, can instead use a set
+		of fields that uniquely identifies the source record.
+		"""
 
 	@abstractmethod
 	def _upsert(
 		self,
-		key: str,
 		*args,
 		**kwargs,
 	) -> None:
-		"""Update counter accordingly"""
+		"""Insert or update one record and increment the corresponding counter.
 
-	@abstractmethod
-	def load(self, *args, **kwargs):
-		pass
+		Implementations are responsible for updating counters.
+		Failure and processed counts are managed by method`upsert`.
+		"""
 
-	def upsert(self, key: str, *args, **kwargs):
+	def upsert(self, *args, **kwargs) -> None:
+		"""Upsert one record in an isolated savepoint and update load counters.
 
-		frappe.db.savepoint(key)
+		Errors are rolled back to the savepoint and logged rather than propagated,
+		allowing the remaining records to be loaded. Every attempt increments
+		``processed``; failed attempts also increment ``failed``.
+
+		Args:
+			*args: Positional arguments forwarded to method`_upsert`.
+			**kwargs: Keyword arguments forwarded to method`_upsert`.
+		"""
+		savepoint = uuid4().hex
+		frappe.db.savepoint(savepoint)
+
 		try:
-			self._upsert(key, *args, **kwargs)
+			self._upsert(*args, **kwargs)
 		except Exception as error:
 			self.counter.failed += 1
 			traceback = frappe.get_traceback(with_context=True)
-			frappe.db.rollback(save_point=key)
+			frappe.db.rollback(save_point=savepoint)
 			frappe.log_error(message=traceback, title=f"Failed to load {self.doctype}: {error}")
 		finally:
+			frappe.db.release_savepoint(savepoint)
 			self.counter.processed += 1

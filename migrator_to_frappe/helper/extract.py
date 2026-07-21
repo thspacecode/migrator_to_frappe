@@ -14,7 +14,7 @@ class ExtractionChunk:
 	offset: int
 	limit: int
 
-	def __post_init__(self):
+	def __post_init__(self) -> None:
 		if self.offset < 0:
 			raise ValueError("'offset' must not be negative")
 		if self.limit <= 0:
@@ -71,7 +71,7 @@ class Extractor[ResultDF: pl.DataFrame](ABC):
 		"""Extract selected records ordered by ``pk_field`` ascending."""
 
 
-class SimpleExtractor[ResultDF: pl.Dataframe](ABC):
+class SimpleExtractor[ResultDF: pl.DataFrame](ABC):
 	@abstractmethod
 	def extract_all(self) -> ResultDF:
 		"""Extract all available records."""
